@@ -6,4 +6,4 @@ Needs [Mocap Plus](https://modrinth.com/mod/mocap-plus) 1.5.4 or newer. Only nee
 
 ## Building
 
-Put the Mocap Plus and Curios jars in `libs/neoforge` and run `gradlew build`. `gradlew runClient -PclientTest` tests it in the game. Each Minecraft version is on its own branch.
+Put the Mocap Plus and Curios jars in `libs/neoforge` and `libs/forge` and run `gradlew build`. `gradlew :neoforge:runClient -PclientTest` and `gradlew :forge:runClient -PclientTest` test it in the game. Each Minecraft version is on its own branch.
