@@ -9,7 +9,6 @@ import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.RenderLayerParent;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
@@ -22,12 +21,11 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
-import net.neoforged.neoforge.network.PacketDistributor;
-import net.neoforged.neoforge.registries.RegisterEvent;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
+import net.minecraftforge.registries.RegisterEvent;
 import top.theillusivec4.curios.api.CuriosApi;
 import top.theillusivec4.curios.api.SlotContext;
 import top.theillusivec4.curios.api.client.CuriosRendererRegistry;
@@ -39,10 +37,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /** Items and slots of Curios for the test. */
-@EventBusSubscriber(modid = "mocap_curios", bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
+@Mod.EventBusSubscriber(modid = "mocap_curios", bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
 public class TestSlots
 {
 	static final String HEAD = "head", BACK = "back", RING = "ring", SPECIAL = "special";
@@ -54,8 +53,8 @@ public class TestSlots
 
 	@SubscribeEvent public static void register(RegisterEvent event)
 	{
-		event.register(Registries.ITEM, ResourceLocation.parse("mocap_curios:crown"), () -> CROWN = new Trinket());
-		event.register(Registries.ITEM, ResourceLocation.parse("mocap_curios:pack"), () -> PACK = new Trinket());
+		event.register(Registries.ITEM, new ResourceLocation("mocap_curios:crown"), () -> CROWN = new Trinket());
+		event.register(Registries.ITEM, new ResourceLocation("mocap_curios:pack"), () -> PACK = new Trinket());
 	}
 
 	@SubscribeEvent public static void setup(FMLClientSetupEvent event)
@@ -87,14 +86,14 @@ public class TestSlots
 
 	static void put(ServerPlayer player, String slot, int index, boolean cosmetic, ItemStack stack)
 	{
-		var handler = CuriosApi.getCuriosInventory(player).orElseThrow().getStacksHandler(slot).orElseThrow();
+		var handler = CuriosApi.getCuriosInventory(player).orElseThrow(RuntimeException::new).getStacksHandler(slot).orElseThrow();
 		(cosmetic ? handler.getCosmeticStacks() : handler.getStacks()).setStackInSlot(index, stack);
 	}
 
 	/** Like clicking the button in the inventory. */
 	static void toggleFromClient(String slot, int index)
 	{
-		PacketDistributor.sendToServer(new CPacketToggleRender(slot, index));
+		top.theillusivec4.curios.common.network.NetworkHandler.INSTANCE.sendToServer(new CPacketToggleRender(slot, index));
 	}
 
 	static Map<String, String> dataPack()
@@ -115,12 +114,12 @@ public class TestSlots
 			else { actorTicks++; }
 		}
 
-		@Override public Multimap<Holder<Attribute>, AttributeModifier> getAttributeModifiers(SlotContext ctx, ResourceLocation id, ItemStack stack)
+		@Override public Multimap<Attribute, AttributeModifier> getAttributeModifiers(SlotContext ctx, UUID id, ItemStack stack)
 		{
-			Multimap<Holder<Attribute>, AttributeModifier> map = HashMultimap.create();
+			Multimap<Attribute, AttributeModifier> map = HashMultimap.create();
 			if (this != CROWN) { return map; }
-			map.put(Attributes.MAX_HEALTH, new AttributeModifier(id, 4.0, AttributeModifier.Operation.ADD_VALUE));
-			CuriosApi.addSlotModifier(map, RING, id, 2.0, AttributeModifier.Operation.ADD_VALUE);
+			map.put(Attributes.MAX_HEALTH, new AttributeModifier(id, "test", 4.0, AttributeModifier.Operation.ADDITION));
+			CuriosApi.addSlotModifier(map, RING, id, 2.0, AttributeModifier.Operation.ADDITION);
 			return map;
 		}
 	}

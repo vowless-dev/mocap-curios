@@ -1,17 +1,17 @@
 package net.vowless.mocapcurios;
 
 import net.minecraft.core.NonNullList;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.network.PacketDistributor;
+import net.minecraftforge.network.PacketDistributor;
 import top.theillusivec4.curios.api.CuriosApi;
 import top.theillusivec4.curios.api.SlotContext;
 import top.theillusivec4.curios.api.type.capability.ICuriosItemHandler;
 import top.theillusivec4.curios.api.type.inventory.ICurioStacksHandler;
 import top.theillusivec4.curios.api.type.inventory.IDynamicStackHandler;
+import top.theillusivec4.curios.common.network.NetworkHandler;
 import top.theillusivec4.curios.common.network.server.sync.SPacketSyncCurios;
 import top.theillusivec4.curios.common.network.server.sync.SPacketSyncStack;
 
@@ -20,12 +20,13 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.WeakHashMap;
 
 /** Reads and changes slots of Curios. */
 public class SlotAccess
 {
-	private static final ResourceLocation EXTRA_SLOTS = ResourceLocation.fromNamespaceAndPath(MocapCurios.MOD_ID, "extra_slots");
+	private static final UUID EXTRA_SLOTS = UUID.fromString("8a1c5c0e-6f0b-4b52-9d0e-3f1f6c1e7a21");
 	private static final Set<Entity> actors = Collections.newSetFromMap(new WeakHashMap<>());
 
 	/** Curios doesn't tick them, so items of actors have no effects, abilities or attributes. */
@@ -75,8 +76,13 @@ public class SlotAccess
 		}
 
 		// players who come later get the same from Curios
-		PacketDistributor.sendToPlayersTrackingEntity(actor, new SPacketSyncCurios(actor.getId(), slots));
+		send(actor, new SPacketSyncCurios(actor.getId(), slots));
 		items.forEach((item) -> syncExtraData(actor, slots, item));
+	}
+
+	private static void send(Player actor, Object packet)
+	{
+		NetworkHandler.INSTANCE.send(PacketDistributor.TRACKING_ENTITY.with(() -> actor), packet);
 	}
 
 	private static boolean isVisible(ICurioStacksHandler handler, int index)
@@ -97,9 +103,9 @@ public class SlotAccess
 	private static void addSlots(ICurioStacksHandler handler, int count)
 	{
 		AttributeModifier previous = handler.getModifiers().get(EXTRA_SLOTS);
-		double amount = count + (previous != null ? previous.amount() : 0.0);
+		double amount = count + (previous != null ? previous.getAmount() : 0.0);
 		handler.removeModifier(EXTRA_SLOTS);
-		handler.addTransientModifier(new AttributeModifier(EXTRA_SLOTS, amount, AttributeModifier.Operation.ADD_VALUE));
+		handler.addTransientModifier(new AttributeModifier(EXTRA_SLOTS, MocapCurios.MOD_ID, amount, AttributeModifier.Operation.ADDITION));
 		handler.update();
 	}
 
@@ -111,8 +117,8 @@ public class SlotAccess
 		CuriosApi.getCurio(item.itemStack()).filter((curio) -> curio.canSync(slot)).ifPresent((curio) ->
 		{
 			var type = item.cosmetic() ? SPacketSyncStack.HandlerType.COSMETIC : SPacketSyncStack.HandlerType.EQUIPMENT;
-			PacketDistributor.sendToPlayersTrackingEntity(actor, new SPacketSyncStack(actor.getId(), item.slot(), item.index(),
-					item.itemStack(), type.ordinal(), curio.writeSyncData(slot)));
+			send(actor, new SPacketSyncStack(actor.getId(), item.slot(), item.index(),
+					item.itemStack(), type, curio.writeSyncData(slot)));
 		});
 	}
 }

@@ -1,9 +1,7 @@
 package net.vowless.mocapcurios;
 
-import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.TagParser;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -22,8 +20,7 @@ public class WornItems implements MocapStateAction
 {
 	private static final byte COSMETIC = 1, HIDDEN = 2;
 	/** Items in backpacks of Sophisticated Backpacks are saved in the world, players could take them out of the actor's backpack. */
-	private static final List<ResourceLocation> LINKS_TO_CONTENTS = List.of(ResourceLocation.parse("sophisticatedcore:storage_uuid"),
-			ResourceLocation.parse("sophisticatedcore:linked_storage_endpoint"));
+	private static final String LINK_TO_CONTENTS = "contentsUuid";
 	private static final Map<Player, Snapshot> cache = new WeakHashMap<>();
 	private final List<Entry> entries;
 
@@ -54,9 +51,9 @@ public class WornItems implements MocapStateAction
 		WornItems state = new WornItems(new ArrayList<>(items.size()));
 		for (WornItem item : items)
 		{
-			String data = encode(player, item.itemStack());
+			String data = item.itemStack().save(new CompoundTag()).toString();
 			byte flags = (byte)((item.cosmetic() ? COSMETIC : 0) | (item.visible() ? 0 : HIDDEN));
-			if (data != null) { state.entries.add(new Entry(item.slot(), item.index(), flags, data)); }
+			state.entries.add(new Entry(item.slot(), item.index(), flags, data));
 		}
 		cache.put(player, new Snapshot(items.stream().map(WornItem::copy).toList(), state));
 		return state;
@@ -86,7 +83,7 @@ public class WornItems implements MocapStateAction
 		List<WornItem> items = new ArrayList<>(entries.size());
 		for (Entry entry : entries)
 		{
-			ItemStack itemStack = decode(actor, entry.item);
+			ItemStack itemStack = decode(entry.item);
 			if (itemStack.isEmpty()) { continue; }
 			items.add(new WornItem(entry.slot, entry.index, (entry.flags & COSMETIC) != 0, (entry.flags & HIDDEN) == 0, itemStack));
 		}
@@ -94,19 +91,13 @@ public class WornItems implements MocapStateAction
 		return Result.OK;
 	}
 
-	private static @Nullable String encode(Player player, ItemStack itemStack)
-	{
-		return ItemStack.CODEC.encodeStart(player.registryAccess().createSerializationContext(NbtOps.INSTANCE), itemStack)
-				.resultOrPartial((error) -> MocapCurios.LOGGER.warn("Failed to save item: {}", error)).map(String::valueOf).orElse(null);
-	}
-
 	/** Empty if the item is from a mod that isn't installed. */
-	private static ItemStack decode(Player actor, String data)
+	private static ItemStack decode(String data)
 	{
 		try
 		{
-			ItemStack itemStack = ItemStack.CODEC.parse(actor.registryAccess().createSerializationContext(NbtOps.INSTANCE), TagParser.parseTag(data)).getOrThrow();
-			LINKS_TO_CONTENTS.forEach((id) -> BuiltInRegistries.DATA_COMPONENT_TYPE.getOptional(id).ifPresent(itemStack::remove));
+			ItemStack itemStack = ItemStack.of(TagParser.parseTag(data));
+			if (itemStack.hasTag()) { itemStack.removeTagKey(LINK_TO_CONTENTS); }
 			return itemStack;
 		}
 		catch (Exception e)
