@@ -56,7 +56,7 @@ public class SlotAccess
 	{
 		ICuriosItemHandler inventory = CuriosApi.getCuriosInventory(actor).orElse(null);
 		if (inventory == null) { return; }
-		actors.add(actor);
+		if (actors.add(actor)) { inventory.loadDatapacks(); } // players only get their slots when they join
 
 		Map<String, ICurioStacksHandler> slots = inventory.getCurios();
 		slots.values().forEach(SlotAccess::clear);

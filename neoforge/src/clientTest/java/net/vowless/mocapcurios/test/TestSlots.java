@@ -1,20 +1,19 @@
 package net.vowless.mocapcurios.test;
 
-import com.google.common.collect.HashMultimap;
-import com.google.common.collect.Multimap;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.EntityModel;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.RenderLayerParent;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
@@ -26,11 +25,12 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
-import net.neoforged.neoforge.network.PacketDistributor;
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import net.neoforged.neoforge.registries.RegisterEvent;
+import top.theillusivec4.curios.api.CurioAttributeModifiers;
 import top.theillusivec4.curios.api.CuriosApi;
+import top.theillusivec4.curios.api.CuriosSlotTypes;
 import top.theillusivec4.curios.api.SlotContext;
-import top.theillusivec4.curios.api.client.CuriosRendererRegistry;
 import top.theillusivec4.curios.api.client.ICurioRenderer;
 import top.theillusivec4.curios.api.type.capability.ICurioItem;
 import top.theillusivec4.curios.common.network.client.CPacketToggleRender;
@@ -42,7 +42,7 @@ import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
 
 /** Items and slots of Curios for the test. */
-@EventBusSubscriber(modid = "mocap_curios", bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
+@EventBusSubscriber(modid = "mocap_curios", value = Dist.CLIENT)
 public class TestSlots
 {
 	static final String HEAD = "head", BACK = "back", RING = "ring", SPECIAL = "special";
@@ -54,14 +54,14 @@ public class TestSlots
 
 	@SubscribeEvent public static void register(RegisterEvent event)
 	{
-		event.register(Registries.ITEM, ResourceLocation.parse("mocap_curios:crown"), () -> CROWN = new Trinket());
-		event.register(Registries.ITEM, ResourceLocation.parse("mocap_curios:pack"), () -> PACK = new Trinket());
+		event.register(Registries.ITEM, ResourceLocation.parse("mocap_curios:crown"), () -> CROWN = new Trinket("crown"));
+		event.register(Registries.ITEM, ResourceLocation.parse("mocap_curios:pack"), () -> PACK = new Trinket("pack"));
 	}
 
 	@SubscribeEvent public static void setup(FMLClientSetupEvent event)
 	{
-		CuriosRendererRegistry.register(CROWN, BlockRenderer::new);
-		CuriosRendererRegistry.register(PACK, BlockRenderer::new);
+		ICurioRenderer.register(CROWN, BlockRenderer::new);
+		ICurioRenderer.register(PACK, BlockRenderer::new);
 	}
 
 	static Map<String, ItemStack> worn(Player player)
@@ -82,7 +82,7 @@ public class TestSlots
 
 	static boolean hasSlot(Player player, String slot)
 	{
-		return CuriosApi.getPlayerSlots(player).containsKey(slot);
+		return CuriosSlotTypes.getDefaultPlayerSlotTypes(player.level().isClientSide()).containsKey(slot);
 	}
 
 	static void put(ServerPlayer player, String slot, int index, boolean cosmetic, ItemStack stack)
@@ -94,7 +94,7 @@ public class TestSlots
 	/** Like clicking the button in the inventory. */
 	static void toggleFromClient(String slot, int index)
 	{
-		PacketDistributor.sendToServer(new CPacketToggleRender(slot, index));
+		ClientPacketDistributor.sendToServer(new CPacketToggleRender(slot, index));
 	}
 
 	static Map<String, String> dataPack()
@@ -106,7 +106,7 @@ public class TestSlots
 	/** Gives health and two more rings. */
 	static class Trinket extends Item implements ICurioItem
 	{
-		Trinket() { super(new Item.Properties().stacksTo(1)); }
+		Trinket(String name) { super(new Item.Properties().stacksTo(1).setId(ResourceKey.create(Registries.ITEM, ResourceLocation.parse("mocap_curios:" + name)))); }
 
 		@Override public void curioTick(SlotContext ctx, ItemStack stack)
 		{
@@ -115,36 +115,37 @@ public class TestSlots
 			else { actorTicks++; }
 		}
 
-		@Override public Multimap<Holder<Attribute>, AttributeModifier> getAttributeModifiers(SlotContext ctx, ResourceLocation id, ItemStack stack)
+		@Override public CurioAttributeModifiers getDefaultCurioAttributeModifiers(ItemStack stack)
 		{
-			Multimap<Holder<Attribute>, AttributeModifier> map = HashMultimap.create();
-			if (this != CROWN) { return map; }
-			map.put(Attributes.MAX_HEALTH, new AttributeModifier(id, 4.0, AttributeModifier.Operation.ADD_VALUE));
-			CuriosApi.addSlotModifier(map, RING, id, 2.0, AttributeModifier.Operation.ADD_VALUE);
-			return map;
+			if (this != CROWN) { return CurioAttributeModifiers.EMPTY; }
+			ResourceLocation id = ResourceLocation.parse("mocap_curios:crown");
+			return CurioAttributeModifiers.builder()
+					.addModifier(Attributes.MAX_HEALTH, new AttributeModifier(id, 4.0, AttributeModifier.Operation.ADD_VALUE))
+					.addSlotModifier(RING, new AttributeModifier(id, 2.0, AttributeModifier.Operation.ADD_VALUE)).build();
 		}
 	}
 
 	/** Gold on the head, diamond on the back. */
 	static class BlockRenderer implements ICurioRenderer
 	{
-		@Override public <T extends LivingEntity, M extends EntityModel<T>> void render(ItemStack stack, SlotContext ctx, PoseStack poses,
-				RenderLayerParent<T, M> parent, MultiBufferSource buffers, int light, float limbSwing, float limbSwingAmount, float partialTicks,
-				float ageInTicks, float headYaw, float headPitch)
+		@Override public <S extends LivingEntityRenderState, M extends EntityModel<? super S>> void render(ItemStack stack, SlotContext ctx, PoseStack poses,
+				SubmitNodeCollector buffers, int light, S state, RenderLayerParent<S, M> parent, EntityRendererProvider.Context context, float headYaw, float headPitch)
 		{
 			rendered.computeIfAbsent(ctx.entity().getId(), (id) -> new TreeSet<>()).add(ctx.identifier() + ctx.index() + (ctx.cosmetic() ? " cosmetic" : ""));
 			draw(stack.getItem() == CROWN, poses, buffers, light);
 		}
 	}
 
-	static void draw(boolean crown, PoseStack poses, MultiBufferSource buffers, int light)
+	static void draw(boolean crown, PoseStack poses, SubmitNodeCollector buffers, int light)
 	{
 		poses.pushPose();
 		poses.translate(0.0f, crown ? -0.75f : 0.3f, crown ? 0.0f : 0.35f);
 		poses.mulPose(Axis.XP.rotationDegrees(180.0f));
 		poses.scale(0.8f, 0.8f, 0.8f);
-		Minecraft.getInstance().getItemRenderer().renderStatic(new ItemStack(crown ? Items.GOLD_BLOCK : Items.DIAMOND_BLOCK), ItemDisplayContext.FIXED,
-				light, OverlayTexture.NO_OVERLAY, poses, buffers, Minecraft.getInstance().level, 0);
+		ItemStackRenderState item = new ItemStackRenderState();
+		Minecraft.getInstance().getItemModelResolver().updateForTopItem(item, new ItemStack(crown ? Items.GOLD_BLOCK : Items.DIAMOND_BLOCK), ItemDisplayContext.FIXED,
+				Minecraft.getInstance().level, null, 0);
+		item.submit(poses, buffers, light, OverlayTexture.NO_OVERLAY, 0);
 		poses.popPose();
 	}
 }
