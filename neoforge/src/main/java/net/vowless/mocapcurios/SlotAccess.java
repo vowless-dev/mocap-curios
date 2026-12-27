@@ -1,7 +1,7 @@
 package net.vowless.mocapcurios;
 
 import net.minecraft.core.NonNullList;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.player.Player;
@@ -25,7 +25,7 @@ import java.util.WeakHashMap;
 /** Reads and changes slots of Curios. */
 public class SlotAccess
 {
-	private static final ResourceLocation EXTRA_SLOTS = ResourceLocation.fromNamespaceAndPath(MocapCurios.MOD_ID, "extra_slots");
+	private static final Identifier EXTRA_SLOTS = Identifier.fromNamespaceAndPath(MocapCurios.MOD_ID, "extra_slots");
 	private static final Set<Entity> actors = Collections.newSetFromMap(new WeakHashMap<>());
 
 	/** Curios doesn't tick them, so items of actors have no effects, abilities or attributes. */
@@ -56,7 +56,7 @@ public class SlotAccess
 	{
 		ICuriosItemHandler inventory = CuriosApi.getCuriosInventory(actor).orElse(null);
 		if (inventory == null) { return; }
-		actors.add(actor);
+		if (actors.add(actor)) { inventory.loadDatapacks(); } // players only get their slots when they join
 
 		Map<String, ICurioStacksHandler> slots = inventory.getCurios();
 		slots.values().forEach(SlotAccess::clear);
