@@ -39,6 +39,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /** Items and slots of Curios for the test. */
@@ -54,8 +55,8 @@ public class TestSlots
 
 	@SubscribeEvent public static void register(RegisterEvent event)
 	{
-		event.register(Registries.ITEM, ResourceLocation.parse("mocap_curios:crown"), () -> CROWN = new Trinket());
-		event.register(Registries.ITEM, ResourceLocation.parse("mocap_curios:pack"), () -> PACK = new Trinket());
+		event.register(Registries.ITEM, new ResourceLocation("mocap_curios:crown"), () -> CROWN = new Trinket());
+		event.register(Registries.ITEM, new ResourceLocation("mocap_curios:pack"), () -> PACK = new Trinket());
 	}
 
 	@SubscribeEvent public static void setup(FMLClientSetupEvent event)
@@ -115,11 +116,11 @@ public class TestSlots
 			else { actorTicks++; }
 		}
 
-		@Override public Multimap<Holder<Attribute>, AttributeModifier> getAttributeModifiers(SlotContext ctx, ResourceLocation id, ItemStack stack)
+		@Override public Multimap<Holder<Attribute>, AttributeModifier> getAttributeModifiers(SlotContext ctx, UUID id, ItemStack stack)
 		{
 			Multimap<Holder<Attribute>, AttributeModifier> map = HashMultimap.create();
 			if (this != CROWN) { return map; }
-			map.put(Attributes.MAX_HEALTH, new AttributeModifier(id, 4.0, AttributeModifier.Operation.ADD_VALUE));
+			map.put(Attributes.MAX_HEALTH, new AttributeModifier(id, "test", 4.0, AttributeModifier.Operation.ADD_VALUE));
 			CuriosApi.addSlotModifier(map, RING, id, 2.0, AttributeModifier.Operation.ADD_VALUE);
 			return map;
 		}

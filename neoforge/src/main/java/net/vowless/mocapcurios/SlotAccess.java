@@ -1,7 +1,6 @@
 package net.vowless.mocapcurios;
 
 import net.minecraft.core.NonNullList;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.player.Player;
@@ -20,12 +19,13 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.WeakHashMap;
 
 /** Reads and changes slots of Curios. */
 public class SlotAccess
 {
-	private static final ResourceLocation EXTRA_SLOTS = ResourceLocation.fromNamespaceAndPath(MocapCurios.MOD_ID, "extra_slots");
+	private static final UUID EXTRA_SLOTS = UUID.fromString("8a1c5c0e-6f0b-4b52-9d0e-3f1f6c1e7a21");
 	private static final Set<Entity> actors = Collections.newSetFromMap(new WeakHashMap<>());
 
 	/** Curios doesn't tick them, so items of actors have no effects, abilities or attributes. */
@@ -99,7 +99,7 @@ public class SlotAccess
 		AttributeModifier previous = handler.getModifiers().get(EXTRA_SLOTS);
 		double amount = count + (previous != null ? previous.amount() : 0.0);
 		handler.removeModifier(EXTRA_SLOTS);
-		handler.addTransientModifier(new AttributeModifier(EXTRA_SLOTS, amount, AttributeModifier.Operation.ADD_VALUE));
+		handler.addTransientModifier(new AttributeModifier(EXTRA_SLOTS, MocapCurios.MOD_ID, amount, AttributeModifier.Operation.ADD_VALUE));
 		handler.update();
 	}
 

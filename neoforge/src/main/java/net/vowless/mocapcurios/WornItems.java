@@ -22,8 +22,8 @@ public class WornItems implements MocapStateAction
 {
 	private static final byte COSMETIC = 1, HIDDEN = 2;
 	/** Items in backpacks of Sophisticated Backpacks are saved in the world, players could take them out of the actor's backpack. */
-	private static final List<ResourceLocation> LINKS_TO_CONTENTS = List.of(ResourceLocation.parse("sophisticatedcore:storage_uuid"),
-			ResourceLocation.parse("sophisticatedcore:linked_storage_endpoint"));
+	private static final List<ResourceLocation> LINKS_TO_CONTENTS = List.of(new ResourceLocation("sophisticatedcore:storage_uuid"),
+			new ResourceLocation("sophisticatedcore:linked_storage_endpoint"));
 	private static final Map<Player, Snapshot> cache = new WeakHashMap<>();
 	private final List<Entry> entries;
 
