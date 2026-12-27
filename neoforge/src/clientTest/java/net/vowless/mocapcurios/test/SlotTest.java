@@ -13,6 +13,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.flag.FeatureFlags;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -137,7 +138,7 @@ public class SlotTest
 		// killed actor
 		int kill = 1420;
 		at(kill, () -> { newPhase(); command("mocap settings playback drop_items_on_death true"); command("mocap playback start worn"); });
-		at(kill + 40, () -> server((player) -> player.serverLevel().players().stream().filter((other) -> other != player).toList().forEach(ServerPlayer::kill)));
+		at(kill + 40, () -> server((player) -> player.serverLevel().players().stream().filter((other) -> other != player).toList().forEach((actor) -> actor.kill(actor.serverLevel()))));
 		at(kill + 70, () -> { check(getActors().isEmpty(), "killed actor should disappear"); checkNothingLeaked(); });
 
 		// many short playbacks, the first items must never be missing
@@ -150,7 +151,7 @@ public class SlotTest
 		}
 		at(restart + restarts * 10 + 5, () ->
 		{
-			long complete = onClient.values().stream().filter((list) -> list.get(list.size() - 1).equals(recorded.get(0))).count();
+			long complete = onClient.values().stream().map(SlotTest::withoutStart).filter((list) -> !list.isEmpty() && list.get(0).equals(recorded.get(0))).count();
 			System.out.println("GT: " + complete + " of " + onClient.size() + " short playbacks had the first items, ticks until the next state " + ticksInFirst);
 			check(onClient.size() == restarts && complete == restarts, "actors should wear the first items right away");
 		});
@@ -414,7 +415,7 @@ public class SlotTest
 	{
 		dataPack = server.getWorldPath(LevelResource.DATAPACK_DIR).resolve("special");
 		Map<String, String> files = new HashMap<>(TestSlots.dataPack());
-		files.put("pack.mcmeta", "{ \"pack\": { \"pack_format\": 48, \"description\": \"test\" } }");
+		files.put("pack.mcmeta", "{ \"pack\": { \"pack_format\": 61, \"description\": \"test\" } }");
 		files.forEach((name, text) ->
 		{
 			try
@@ -428,8 +429,8 @@ public class SlotTest
 
 	private static void createWorld(Minecraft minecraft)
 	{
-		var settings = new LevelSettings("slottest", GameType.CREATIVE, false, Difficulty.PEACEFUL, true, new GameRules(), WorldDataConfiguration.DEFAULT);
+		var settings = new LevelSettings("slottest", GameType.CREATIVE, false, Difficulty.PEACEFUL, true, new GameRules(FeatureFlags.DEFAULT_FLAGS), WorldDataConfiguration.DEFAULT);
 		minecraft.createWorldOpenFlows().createFreshLevel("slottest" + System.currentTimeMillis() % 100000, settings, new WorldOptions(0, false, false),
-				(registries) -> registries.registryOrThrow(Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(), minecraft.screen);
+				(registries) -> registries.lookupOrThrow(Registries.WORLD_PRESET).getOrThrow(WorldPresets.FLAT).value().createWorldDimensions(), minecraft.screen);
 	}
 }
