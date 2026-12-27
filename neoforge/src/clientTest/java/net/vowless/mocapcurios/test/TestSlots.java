@@ -80,6 +80,11 @@ public class TestSlots
 		return map;
 	}
 
+	static boolean hasSlot(Player player, String slot)
+	{
+		return CuriosApi.getPlayerSlots(player).containsKey(slot);
+	}
+
 	static void put(ServerPlayer player, String slot, int index, boolean cosmetic, ItemStack stack)
 	{
 		var handler = CuriosApi.getCuriosInventory(player).orElseThrow().getStacksHandler(slot).orElseThrow();
