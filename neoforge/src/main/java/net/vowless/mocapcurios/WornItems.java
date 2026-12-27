@@ -3,7 +3,7 @@ package net.vowless.mocapcurios;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.TagParser;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -22,8 +22,8 @@ public class WornItems implements MocapStateAction
 {
 	private static final byte COSMETIC = 1, HIDDEN = 2;
 	/** Items in backpacks of Sophisticated Backpacks are saved in the world, players could take them out of the actor's backpack. */
-	private static final List<ResourceLocation> LINKS_TO_CONTENTS = List.of(ResourceLocation.parse("sophisticatedcore:storage_uuid"),
-			ResourceLocation.parse("sophisticatedcore:linked_storage_endpoint"));
+	private static final List<Identifier> LINKS_TO_CONTENTS = List.of(Identifier.parse("sophisticatedcore:storage_uuid"),
+			Identifier.parse("sophisticatedcore:linked_storage_endpoint"));
 	private static final Map<Player, Snapshot> cache = new WeakHashMap<>();
 	private final List<Entry> entries;
 
@@ -105,7 +105,7 @@ public class WornItems implements MocapStateAction
 	{
 		try
 		{
-			ItemStack itemStack = ItemStack.CODEC.parse(actor.registryAccess().createSerializationContext(NbtOps.INSTANCE), TagParser.parseTag(data)).getOrThrow();
+			ItemStack itemStack = ItemStack.CODEC.parse(actor.registryAccess().createSerializationContext(NbtOps.INSTANCE), TagParser.parseCompoundFully(data)).getOrThrow();
 			LINKS_TO_CONTENTS.forEach((id) -> BuiltInRegistries.DATA_COMPONENT_TYPE.getOptional(id).ifPresent(itemStack::remove));
 			return itemStack;
 		}
