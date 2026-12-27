@@ -8,7 +8,6 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -149,7 +148,7 @@ public class SlotTest
 		}
 		at(restart + restarts * 10 + 5, () ->
 		{
-			long complete = onClient.values().stream().filter((list) -> list.get(list.size() - 1).equals(recorded.get(0))).count();
+			long complete = onClient.values().stream().map(SlotTest::withoutStart).filter((list) -> !list.isEmpty() && list.get(0).equals(recorded.get(0))).count();
 			System.out.println("GT: " + complete + " of " + onClient.size() + " short playbacks had the first items, ticks until the next state " + ticksInFirst);
 			check(onClient.size() == restarts && complete == restarts, "actors should wear the first items right away");
 		});
@@ -414,7 +413,7 @@ public class SlotTest
 	{
 		dataPack = server.getWorldPath(LevelResource.DATAPACK_DIR).resolve("special");
 		Map<String, String> files = new HashMap<>(TestSlots.dataPack());
-		files.put("pack.mcmeta", "{ \"pack\": { \"pack_format\": 15, \"description\": \"test\" } }");
+		files.put("pack.mcmeta", "{ \"pack\": { \"pack_format\": 26, \"description\": \"test\" } }");
 		files.forEach((name, text) ->
 		{
 			try
@@ -430,6 +429,6 @@ public class SlotTest
 	{
 		var settings = new LevelSettings("slottest", GameType.CREATIVE, false, Difficulty.PEACEFUL, true, new GameRules(), WorldDataConfiguration.DEFAULT);
 		minecraft.createWorldOpenFlows().createFreshLevel("slottest" + System.currentTimeMillis() % 100000, settings, new WorldOptions(0, false, false),
-				(registries) -> registries.registryOrThrow(Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions());
+				(registries) -> registries.registryOrThrow(Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(), minecraft.screen);
 	}
 }

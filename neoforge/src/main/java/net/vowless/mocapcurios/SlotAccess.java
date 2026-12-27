@@ -1,17 +1,17 @@
 package net.vowless.mocapcurios;
 
 import net.minecraft.core.NonNullList;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.network.PacketDistributor;
+import net.neoforged.neoforge.network.PacketDistributor;
 import top.theillusivec4.curios.api.CuriosApi;
 import top.theillusivec4.curios.api.SlotContext;
 import top.theillusivec4.curios.api.type.capability.ICuriosItemHandler;
 import top.theillusivec4.curios.api.type.inventory.ICurioStacksHandler;
 import top.theillusivec4.curios.api.type.inventory.IDynamicStackHandler;
-import top.theillusivec4.curios.common.network.NetworkHandler;
 import top.theillusivec4.curios.common.network.server.sync.SPacketSyncCurios;
 import top.theillusivec4.curios.common.network.server.sync.SPacketSyncStack;
 
@@ -80,9 +80,9 @@ public class SlotAccess
 		items.forEach((item) -> syncExtraData(actor, slots, item));
 	}
 
-	private static void send(Player actor, Object packet)
+	private static void send(Player actor, CustomPacketPayload packet)
 	{
-		NetworkHandler.INSTANCE.send(PacketDistributor.TRACKING_ENTITY.with(() -> actor), packet);
+		PacketDistributor.TRACKING_ENTITY.with(actor).send(packet);
 	}
 
 	private static boolean isVisible(ICurioStacksHandler handler, int index)
@@ -118,7 +118,7 @@ public class SlotAccess
 		{
 			var type = item.cosmetic() ? SPacketSyncStack.HandlerType.COSMETIC : SPacketSyncStack.HandlerType.EQUIPMENT;
 			send(actor, new SPacketSyncStack(actor.getId(), item.slot(), item.index(),
-					item.itemStack(), type, curio.writeSyncData(slot)));
+					item.itemStack(), type.ordinal(), curio.writeSyncData(slot)));
 		});
 	}
 }

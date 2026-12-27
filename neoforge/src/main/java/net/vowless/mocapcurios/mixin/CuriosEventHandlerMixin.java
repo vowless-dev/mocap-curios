@@ -1,6 +1,6 @@
 package net.vowless.mocapcurios.mixin;
 
-import net.minecraftforge.event.entity.living.LivingEvent;
+import net.neoforged.neoforge.event.entity.living.LivingEvent;
 import net.vowless.mocapcurios.SlotAccess;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;

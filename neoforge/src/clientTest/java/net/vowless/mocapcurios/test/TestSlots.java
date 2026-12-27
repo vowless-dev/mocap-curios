@@ -21,11 +21,12 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
-import net.minecraftforge.registries.RegisterEvent;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
+import net.neoforged.neoforge.registries.RegisterEvent;
 import top.theillusivec4.curios.api.CuriosApi;
 import top.theillusivec4.curios.api.SlotContext;
 import top.theillusivec4.curios.api.client.CuriosRendererRegistry;
@@ -93,7 +94,7 @@ public class TestSlots
 	/** Like clicking the button in the inventory. */
 	static void toggleFromClient(String slot, int index)
 	{
-		top.theillusivec4.curios.common.network.NetworkHandler.INSTANCE.sendToServer(new CPacketToggleRender(slot, index));
+		PacketDistributor.SERVER.noArg().send(new CPacketToggleRender(slot, index));
 	}
 
 	static Map<String, String> dataPack()
