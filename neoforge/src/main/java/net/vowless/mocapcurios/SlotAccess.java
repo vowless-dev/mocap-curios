@@ -1,7 +1,7 @@
 package net.vowless.mocapcurios;
 
 import net.minecraft.core.NonNullList;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.player.Player;
@@ -12,6 +12,7 @@ import top.theillusivec4.curios.api.SlotContext;
 import top.theillusivec4.curios.api.type.capability.ICuriosItemHandler;
 import top.theillusivec4.curios.api.type.inventory.ICurioStacksHandler;
 import top.theillusivec4.curios.api.type.inventory.IDynamicStackHandler;
+import top.theillusivec4.curios.common.inventory.CurioStacksHandler;
 import top.theillusivec4.curios.common.network.server.sync.SPacketSyncCurios;
 import top.theillusivec4.curios.common.network.server.sync.SPacketSyncStack;
 
@@ -25,7 +26,7 @@ import java.util.WeakHashMap;
 /** Reads and changes slots of Curios. */
 public class SlotAccess
 {
-	private static final ResourceLocation EXTRA_SLOTS = ResourceLocation.fromNamespaceAndPath(MocapCurios.MOD_ID, "extra_slots");
+	private static final Identifier EXTRA_SLOTS = Identifier.fromNamespaceAndPath(MocapCurios.MOD_ID, "extra_slots");
 	private static final Set<Entity> actors = Collections.newSetFromMap(new WeakHashMap<>());
 
 	/** Curios doesn't tick them, so items of actors have no effects, abilities or attributes. */
@@ -56,7 +57,7 @@ public class SlotAccess
 	{
 		ICuriosItemHandler inventory = CuriosApi.getCuriosInventory(actor).orElse(null);
 		if (inventory == null) { return; }
-		actors.add(actor);
+		if (actors.add(actor)) { createSlots(inventory); }
 
 		Map<String, ICurioStacksHandler> slots = inventory.getCurios();
 		slots.values().forEach(SlotAccess::clear);
@@ -77,6 +78,13 @@ public class SlotAccess
 		// players who come later get the same from Curios
 		PacketDistributor.sendToPlayersTrackingEntity(actor, new SPacketSyncCurios(actor.getId(), slots));
 		items.forEach((item) -> syncExtraData(actor, slots, item));
+	}
+
+	/** Players only get their slots when they join. The number of slots can't be changed before Curios knows that they are loaded. */
+	private static void createSlots(ICuriosItemHandler inventory)
+	{
+		inventory.loadDatapacks();
+		inventory.getCurios().values().forEach((handler) -> { if (handler instanceof CurioStacksHandler slots) { slots.setDataLoaded(); } });
 	}
 
 	private static boolean isVisible(ICurioStacksHandler handler, int index)
