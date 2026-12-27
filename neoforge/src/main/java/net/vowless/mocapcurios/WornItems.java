@@ -105,7 +105,7 @@ public class WornItems implements MocapStateAction
 	{
 		try
 		{
-			ItemStack itemStack = ItemStack.CODEC.parse(actor.registryAccess().createSerializationContext(NbtOps.INSTANCE), TagParser.parseTag(data)).getOrThrow();
+			ItemStack itemStack = ItemStack.CODEC.parse(actor.registryAccess().createSerializationContext(NbtOps.INSTANCE), TagParser.parseCompoundFully(data)).getOrThrow();
 			LINKS_TO_CONTENTS.forEach((id) -> BuiltInRegistries.DATA_COMPONENT_TYPE.getOptional(id).ifPresent(itemStack::remove));
 			return itemStack;
 		}

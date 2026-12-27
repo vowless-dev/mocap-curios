@@ -13,6 +13,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.flag.FeatureFlags;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -63,7 +64,7 @@ public class SlotTest
 			command("time set noon");
 			command("gamerule doDaylightCycle false");
 			command("tp @s 0.5 -60 0.5 0 0");
-			Minecraft.getInstance().player.getInventory().selected = 8; // so the item from the removed slot isn't in the hand
+			Minecraft.getInstance().player.getInventory().setSelectedSlot(8); // so the item from the removed slot isn't in the hand
 			command("kill @e[type=!player]");
 			server((player) -> writeDataPack(player.getServer()));
 		});
@@ -137,7 +138,7 @@ public class SlotTest
 		// killed actor
 		int kill = 1420;
 		at(kill, () -> { newPhase(); command("mocap settings playback drop_items_on_death true"); command("mocap playback start worn"); });
-		at(kill + 40, () -> server((player) -> player.serverLevel().players().stream().filter((other) -> other != player).toList().forEach(ServerPlayer::kill)));
+		at(kill + 40, () -> server((player) -> player.level().players().stream().filter((other) -> other != player).toList().forEach((actor) -> actor.kill(actor.level()))));
 		at(kill + 70, () -> { check(getActors().isEmpty(), "killed actor should disappear"); checkNothingLeaked(); });
 
 		// many short playbacks, the first items must never be missing
@@ -150,7 +151,7 @@ public class SlotTest
 		}
 		at(restart + restarts * 10 + 5, () ->
 		{
-			long complete = onClient.values().stream().filter((list) -> list.get(list.size() - 1).equals(recorded.get(0))).count();
+			long complete = onClient.values().stream().map(SlotTest::withoutStart).filter((list) -> !list.isEmpty() && list.get(0).equals(recorded.get(0))).count();
 			System.out.println("GT: " + complete + " of " + onClient.size() + " short playbacks had the first items, ticks until the next state " + ticksInFirst);
 			check(onClient.size() == restarts && complete == restarts, "actors should wear the first items right away");
 		});
@@ -212,7 +213,7 @@ public class SlotTest
 		if (server.getPlayerList().getPlayers().isEmpty()) { return; }
 		ServerPlayer player = server.getPlayerList().getPlayers().get(0);
 		if (recording) { add(recorded, describe(player)); }
-		for (ServerPlayer actor : player.serverLevel().players())
+		for (ServerPlayer actor : player.level().players())
 		{
 			if (actor != player) { add(onServer.computeIfAbsent(actor.getId(), (id) -> Collections.synchronizedList(new ArrayList<>())), describe(actor)); }
 		}
@@ -279,7 +280,7 @@ public class SlotTest
 		server((player) ->
 		{
 			Map<Integer, String> worn = new TreeMap<>();
-			player.serverLevel().players().stream().filter((other) -> other != player).forEach((actor) ->
+			player.level().players().stream().filter((other) -> other != player).forEach((actor) ->
 			{
 				worn.put(actor.getId(), describe(actor));
 				check(actor.getMaxHealth() == 20.0f, "actor shouldn't have attributes of items, health " + actor.getMaxHealth());
@@ -295,12 +296,12 @@ public class SlotTest
 		server((player) ->
 		{
 			// mocap plays items that were dropped while recording
-			var items = player.serverLevel().getEntitiesOfClass(ItemEntity.class, player.getBoundingBox().inflate(100.0), (item) -> !item.getTags().contains("mocap_entity"));
+			var items = player.level().getEntitiesOfClass(ItemEntity.class, player.getBoundingBox().inflate(100.0), (item) -> !item.getTags().contains("mocap_entity"));
 			check(items.isEmpty(), "nothing should be dropped, " + items);
-			check(player.getInventory().isEmpty(), "player shouldn't get anything, " + player.getInventory().items);
+			check(player.getInventory().isEmpty(), "player shouldn't get anything, " + player.getInventory().getNonEquipmentItems());
 			check(TestSlots.worn(player).isEmpty(), "player shouldn't wear anything, " + describe(player));
-			player.serverLevel().players().stream().filter((other) -> other != player).forEach((actor) ->
-					check(actor.getInventory().isEmpty(), "actor shouldn't get anything, " + actor.getInventory().items));
+			player.level().players().stream().filter((other) -> other != player).forEach((actor) ->
+					check(actor.getInventory().isEmpty(), "actor shouldn't get anything, " + actor.getInventory().getNonEquipmentItems()));
 			System.out.println("GT: checked drops and inventories");
 		});
 	}
@@ -392,7 +393,7 @@ public class SlotTest
 	private static void screenshot(String name)
 	{
 		Minecraft minecraft = Minecraft.getInstance();
-		Screenshot.grab(minecraft.gameDirectory, ticks + "_" + name + ".png", minecraft.getMainRenderTarget(), (message) -> {});
+		Screenshot.grab(minecraft.gameDirectory, ticks + "_" + name + ".png", minecraft.getMainRenderTarget(), 1, (message) -> {});
 	}
 
 	private static void command(String command)
@@ -414,7 +415,7 @@ public class SlotTest
 	{
 		dataPack = server.getWorldPath(LevelResource.DATAPACK_DIR).resolve("special");
 		Map<String, String> files = new HashMap<>(TestSlots.dataPack());
-		files.put("pack.mcmeta", "{ \"pack\": { \"pack_format\": 48, \"description\": \"test\" } }");
+		files.put("pack.mcmeta", "{ \"pack\": { \"pack_format\": 81, \"description\": \"test\" } }");
 		files.forEach((name, text) ->
 		{
 			try
@@ -428,8 +429,8 @@ public class SlotTest
 
 	private static void createWorld(Minecraft minecraft)
 	{
-		var settings = new LevelSettings("slottest", GameType.CREATIVE, false, Difficulty.PEACEFUL, true, new GameRules(), WorldDataConfiguration.DEFAULT);
+		var settings = new LevelSettings("slottest", GameType.CREATIVE, false, Difficulty.PEACEFUL, true, new GameRules(FeatureFlags.DEFAULT_FLAGS), WorldDataConfiguration.DEFAULT);
 		minecraft.createWorldOpenFlows().createFreshLevel("slottest" + System.currentTimeMillis() % 100000, settings, new WorldOptions(0, false, false),
-				(registries) -> registries.registryOrThrow(Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(), minecraft.screen);
+				(registries) -> registries.lookupOrThrow(Registries.WORLD_PRESET).getOrThrow(WorldPresets.FLAT).value().createWorldDimensions(), minecraft.screen);
 	}
 }
