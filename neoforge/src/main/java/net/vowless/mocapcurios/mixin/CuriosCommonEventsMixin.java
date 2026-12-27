@@ -6,10 +6,10 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-import top.theillusivec4.curios.common.event.CuriosEventHandler;
+import top.theillusivec4.curios.common.CuriosCommonEvents;
 
-@Mixin(value = CuriosEventHandler.class, remap = false)
-public class CuriosEventHandlerMixin
+@Mixin(value = CuriosCommonEvents.class, remap = false)
+public class CuriosCommonEventsMixin
 {
 	/** Otherwise items of actors would work, for example a backpack would collect items into the real one. */
 	@Inject(method = "tick", at = @At("HEAD"), cancellable = true)
